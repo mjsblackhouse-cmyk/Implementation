@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSF Implementation Canvas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Work+Sans:wght@300..700&display=swap" rel="stylesheet">
+<style>
+/* ── TOKENS ── */
+:root, [data-theme="light"] {
+  --color-bg:              #f7f6f2;
+  --color-surface:         #faf9f6;
+  --color-surface-2:       #ffffff;
+  --color-surface-offset:  #edeae4;
+  --color-border:          #d4d1ca;
+  --color-divider:         #e0ddd8;
+  --color-text:            #1c1b19;
+  --color-text-muted:      #6a6960;
+  --color-text-faint:      #b0afa9;
+  --color-text-inverse:    #f9f8f4;
+  --color-primary:         #1a1a2e;
+  --color-primary-hover:   #2c2c4a;
+  --color-accent:          #c8a96e;
+  --color-accent-light:    #f0e8d8;
+  --color-success:         #2e6b18;
+  --color-success-bg:      #e8f2e2;
+  --color-warn:            #7a3c0a;
+  --color-warn-bg:         #fdf0e6;
+  --color-blue:            #1a4a6e;
+  --color-blue-bg:         #e6eef6;
+  --color-purple:          #4a2a7a;
+  --color-purple-bg:       #ede6f6;
+  --shadow-sm: 0 1px 3px rgba(28,27,25,0.08);
+  --shadow-md: 0 4px 14px rgba(28,27,25,0.10);
+  --shadow-lg: 0 8px 28px rgba(28,27,25,0.13);
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-body: 'Work Sans', 'Helvetica Neue', sans-serif;
+}
+[data-theme="dark"] {
+  --color-bg:              #141312;
+  --color-surface:         #1c1b18;
+  --color-surface-2:       #222120;
+  --color-surface-offset:  #1e1d1b;
+  --color-border:          #323130;
+  --color-divider:         #2a2928;
+  --color-text:            #d4d3d0;
+  --color-text-muted:      #8a8980;
+  --color-text-faint:      #555450;
+  --color-text-inverse:    #1c1b19;
+  --color-primary:         #c8b896;
+  --color-primary-hover:   #ddd0b8;
+  --color-accent:          #c8a96e;
+  --color-accent-light:    #3a3220;
+  --color-success:         #5aaa38;
+  --color-success-bg:      #1e3018;
+  --color-warn:            #e0904a;
+  --color-warn-bg:         #3a2210;
+  --color-blue:            #6aacdc;
+  --color-blue-bg:         #182230;
+  --color-purple:          #a87add;
+  --color-purple-bg:       #281a3c;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 14px rgba(0,0,0,0.35);
+  --shadow-lg: 0 8px 28px rgba(0,0,0,0.45);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin:0; padding:0; }
+html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
+body {
+  font-family: var(--font-body);
+  font-size: 15px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  min-height: 100dvh;
+  line-height: 1.55;
+}
+
+/* ── LAYOUT ── */
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 24px 60px;
+}
+
+/* ── HEADER ── */
+.site-header {
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  padding: 0 24px;
+}
+[data-theme="dark"] .site-header {
+  background: #1a1a2a;
+  border-bottom: 1px solid var(--color-border);
+}
+.header-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 0;
+  gap: 16px;
+}
+.logo-area { display: flex; align-items: center; gap: 14px; }
+.logo-mark {
+  width: 40px; height: 40px;
+  background: var(--color-accent);
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.logo-mark svg { display: block; }
+.logo-text { display: flex; flex-direction: column; gap: 2px; }
+.logo-name {
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: #f0ede8;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.logo-sub {
+  font-size: 11px;
+  color: #8a8990;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.header-right { display: flex; align-items: center; gap: 10px; }
+.theme-btn {
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 6px;
+  padding: 7px 10px;
+  cursor: pointer;
+  color: #d0cdc8;
+  font-size: 13px;
+  display: flex; align-items: center; gap: 6px;
+  transition: background 0.18s;
+  font-family: var(--font-body);
+}
+.theme-btn:hover { background: rgba(255,255,255,0.18); }
+[data-theme="dark"] .theme-btn {
+  background: rgba(200,169,110,0.12);
+  border-color: rgba(200,169,110,0.25);
+  color: var(--color-accent);
+}
+.print-btn {
+  background: var(--color-accent);
+  color: #1c1b19;
+  border: none;
+  border-radius: 6px;
+  padding: 7px 14px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: var(--font-body);
+  display: flex; align-items: center; gap: 6px;
+  transition: opacity 0.18s;
+}
+.print-btn:hover { opacity: 0.88; }
+
+/* ── HERO ── */
+.hero {
+  padding: 40px 0 32px;
+  border-bottom: 1px solid var(--color-divider);
+  margin-bottom: 32px;
+}
+.hero-tag {
+  display: inline-block;
+  background: var(--color-accent-light);
+  color: var(--color-warn);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 4px;
+  margin-bottom: 14px;
+}
+[data-theme="dark"] .hero-tag {
+  background: var(--color-accent-light);
+  color: var(--color-accent);
+}
+.hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3.5vw, 42px);
+  font-weight: 400;
+  color: var(--color-text);
+  line-height: 1.15;
+  margin-bottom: 14px;
+  letter-spacing: -0.02em;
+}
+.hero-meta {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  margin-bottom: 14px;
+  font-style: italic;
+}
+.hero p {
+  max-width: 72ch;
+  font-size: 15px;
+  color: var(--color-text-muted);
+  line-height: 1.65;
+}
+.hero strong { color: var(--color-text); font-weight: 600; }
+
+/* ── INTRO NOTE ── */
+.intro-note {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  padding: 16px 20px;
+  margin-bottom: 32px;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+/* ── PROGRESS BAR ── */
+.progress-bar-wrap {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  margin-bottom: 28px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.progress-label { font-size: 13px; font-weight: 600; color: var(--color-text-muted); white-space: nowrap; }
+.progress-track {
+  flex: 1;
+  min-width: 120px;
+  height: 8px;
+  background: var(--color-surface-offset);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: 99px;
+  width: 0%;
+  transition: width 0.5s cubic-bezier(0.16,1,0.3,1);
+}
+.progress-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-accent);
+  white-space: nowrap;
+  min-width: 60px;
+}
+
+/* ── SECTION LABEL ── */
+.section-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-faint);
+  margin-bottom: 10px;
+  margin-top: 32px;
+  padding-left: 2px;
+}
+
+/* ── GRID ── */
+.csf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 14px;
+  margin-bottom: 8px;
+}
+.csf-grid.portfolio-grid { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
+
+/* ── CSF CARD ── */
+.csf-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px 14px;
+  cursor: pointer;
+  transition: box-shadow 0.2s, border-color 0.2s, background 0.2s;
+  position: relative;
+  user-select: none;
+}
+.csf-card:hover {
+  box-shadow: var(--shadow-md);
+  border-color: var(--color-accent);
+}
+.csf-card.checked {
+  background: var(--color-success-bg);
+  border-color: var(--color-success);
+}
+[data-theme="dark"] .csf-card.checked {
+  background: var(--color-success-bg);
+  border-color: var(--color-success);
+}
+.csf-card.checked .csf-number { background: var(--color-success); color: #fff; }
+.csf-card.checked .csf-title { color: var(--color-success); }
+.card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.csf-number {
+  width: 28px; height: 28px;
+  background: var(--color-accent-light);
+  color: var(--color-warn);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.2s, color 0.2s;
+}
+[data-theme="dark"] .csf-number { background: var(--color-accent-light); color: var(--color-accent); }
+.card-title-area { flex: 1; }
+.csf-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--color-text);
+  line-height: 1.25;
+  margin-bottom: 2px;
+  transition: color 0.2s;
+}
+.csf-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 3px;
+  margin-bottom: 6px;
+}
+.tag-foundation { background: var(--color-blue-bg); color: var(--color-blue); }
+.tag-benefit { background: var(--color-accent-light); color: var(--color-warn); }
+.tag-people { background: var(--color-purple-bg); color: var(--color-purple); }
+.tag-governance { background: var(--color-warn-bg); color: var(--color-warn); }
+.tag-portfolio { background: var(--color-success-bg); color: var(--color-success); }
+
+.csf-desc {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  line-height: 1.55;
+  margin-bottom: 10px;
+}
+.csf-evidence {
+  font-size: 12px;
+  color: var(--color-text-faint);
+  font-style: italic;
+  line-height: 1.45;
+  border-top: 1px solid var(--color-divider);
+  padding-top: 8px;
+  margin-top: 4px;
+}
+.csf-evidence strong { color: var(--color-text-muted); font-style: normal; }
+
+/* Checkbox indicator */
+.check-indicator {
+  position: absolute;
+  top: 14px; right: 16px;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+  background: var(--color-surface-2);
+}
+.csf-card.checked .check-indicator {
+  background: var(--color-success);
+  border-color: var(--color-success);
+}
+.check-indicator svg { opacity: 0; transition: opacity 0.2s; }
+.csf-card.checked .check-indicator svg { opacity: 1; }
+
+/* ── RISK PANEL ── */
+.risk-panel {
+  background: var(--color-warn-bg);
+  border: 1px solid rgba(122,60,10,0.18);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  margin: 32px 0 0;
+}
+[data-theme="dark"] .risk-panel {
+  background: var(--color-warn-bg);
+  border-color: rgba(224,144,74,0.25);
+}
+.risk-panel h2 {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--color-warn);
+  margin-bottom: 14px;
+  display: flex; align-items: center; gap: 8px;
+}
+[data-theme="dark"] .risk-panel h2 { color: var(--color-warn); }
+.risk-list { display: flex; flex-direction: column; gap: 10px; }
+.risk-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.risk-dot {
+  width: 8px; height: 8px;
+  background: var(--color-accent);
+  border-radius: 50%;
+  margin-top: 7px;
+  flex-shrink: 0;
+}
+.risk-item p { font-size: 13.5px; color: var(--color-text); line-height: 1.55; }
+.risk-item strong { color: var(--color-warn); font-weight: 600; }
+[data-theme="dark"] .risk-item strong { color: var(--color-warn); }
+
+/* ── DIVIDER ── */
+.section-divider {
+  height: 1px;
+  background: var(--color-divider);
+  margin: 28px 0;
+}
+
+/* ── FOOTER ── */
+.site-footer {
+  border-top: 1px solid var(--color-divider);
+  padding: 18px 24px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--color-text-faint);
+  font-style: italic;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+/* ── PRINT ── */
+@media print {
+  .site-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .theme-btn, .print-btn { display: none; }
+  .csf-card { break-inside: avoid; }
+  body { background: white; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <div class="logo-area">
+      <div class="logo-mark">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-label="Black House logo">
+          <rect x="3" y="11" width="16" height="9" rx="1" fill="#1a1a2e"/>
+          <polygon points="11,3 1,12 21,12" fill="#1a1a2e"/>
+          <rect x="8.5" y="14" width="5" height="6" fill="#c8a96e"/>
+        </svg>
+      </div>
+      <div class="logo-text">
+        <span class="logo-name">Black House</span>
+        <span class="logo-sub">Strategy Practice</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <button class="theme-btn" data-theme-toggle aria-label="Toggle theme">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        Theme
+      </button>
+      <button class="print-btn" onclick="window.print()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Print
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="page">
+  <div class="hero">
+    <div class="hero-tag">Implementation Canvas</div>
+    <h1>Critical Success Factors<br><em>for Strategic Implementation</em></h1>
+    <div class="hero-meta">Michael Smith AO &nbsp;|&nbsp; Black House &nbsp;|&nbsp; April 2026</div>
+    <p>Fewer than <strong>30% of major strategic initiatives</strong> fully achieve their goals. The research is consistent. What separates those that succeed is not the quality of the plan — it is the discipline of execution. This canvas identifies the ten individual-level and five portfolio-level factors the evidence shows are most determinative of whether a programme like the reform agenda produces real value or a register of completed activities.</p>
+  </div>
+
+  <div class="intro-note">
+    Use this canvas as a working document — not a one-off compliance check. Tick each factor when genuinely in place, not when it has been discussed or approved in principle. The distinction matters.
+  </div>
+
+  <div class="progress-bar-wrap" id="progress-wrap">
+    <span class="progress-label">Overall progress</span>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    <span class="progress-count" id="progress-count">0 / 15</span>
+  </div>
+
+  <!-- ── INDIVIDUAL CSFs ── -->
+  <div class="section-label">Part One — Individual Initiative Level &nbsp;·&nbsp; 10 Factors</div>
+
+  <div class="csf-grid" id="individual-grid">
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">1</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-foundation">Foundation</span>
+          <div class="csf-title">Board-endorsed benefit profile</div>
+        </div>
+      </div>
+      <p class="csf-desc">Before implementation begins: documented statement of intended value, measurement indicators, named benefit owner, baseline, and timeframe. This is the governance instrument that makes everything else accountable.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> Ward &amp; Daniel identify the absence of explicit benefit definitions as the single most common cause of post-implementation disappointment. Without this, you are managing activity, not outcomes.</p>
+    </div>
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">2</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-benefit">Benefit</span>
+          <div class="csf-title">Named benefit owner</div>
+        </div>
+      </div>
+      <p class="csf-desc">A senior leader accountable for driving the organisational change that makes outputs produce value — distinct from the project manager who delivers the output. One person. Named. Accountable.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> PwC's Programme Value Realisation study confirms that organisations with clearly assigned benefit owners consistently outperform those without. Project completion and benefit realisation require different accountabilities.</p>
+    </div>
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">3</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-benefit">Benefit</span>
+          <div class="csf-title">Benefit map</div>
+        </div>
+      </div>
+      <p class="csf-desc">The explicit logic chain from activity → output → outcome → terminal benefit. Identifies assumptions, risks to the causal chain, and dependencies between initiatives. Without it, problems arrive too late to correct.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> Serra &amp; Kunc (2015) show that benefits realisation management practices predict between 41.5% and 46.7% of overall project success. Benefit mapping is the core mechanism.</p>
+    </div>
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">4</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-foundation">Foundation</span>
+          <div class="csf-title">Realistic, risk-adjusted plan</div>
+        </div>
+      </div>
+      <p class="csf-desc">Capacity planned on actual bandwidth, not aspirational bandwidth. The people most needed to drive this reform are also the most consumed by service delivery. That tension must be designed into the plan.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> McKinsey consistently identifies underestimation of human capacity as a primary cause of transformation underperformance. Optimistic planning is the norm. It is also a choice.</p>
+    </div>
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">5</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-people">People</span>
+          <div class="csf-title">Active change management strategy</div>
+        </div>
+      </div>
+      <p class="csf-desc">A relational, not procedural, approach to engagement — particularly for governance reform where the audience is directors, the CEO, and members. Commitment cannot be mandated; it must be cultivated.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> Prosci's research across thousands of change projects shows that excellent change management makes an initiative six times more likely to meet or exceed its objectives.</p>
+    </div>
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">6</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-people">People</span>
+          <div class="csf-title">Active senior sponsorship</div>
+        </div>
+      </div>
+      <p class="csf-desc">Sponsorship is not approval. The Chair sponsors board-level initiatives; the CEO sponsors executive engagement. Each is visible, removes barriers, makes decisions when initiatives stall. Assumed alignment is not designed alignment.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> McKinsey identifies senior leadership commitment as the single most important factor in transformation success. For governance reform, dual sponsorship is structural — not optional.</p>
+    </div>
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">7</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-governance">Governance</span>
+          <div class="csf-title">Independent progress monitoring</div>
+        </div>
+      </div>
+      <p class="csf-desc">A designated committee distinguishes activity completion from benefit realisation and reports honestly to the full Board. The Board is simultaneously governing body, subject of reform, and primary beneficiary — a structural paradox requiring a structural response.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> Without independent monitoring, the accountability loop closes on itself. Progress reports default to activity counts. Governance reform requires a body that can ask: is the value actually materialising?</p>
+    </div>
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">8</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-foundation">Foundation</span>
+          <div class="csf-title">Adaptive management</div>
+        </div>
+      </div>
+      <p class="csf-desc">Predetermined answers to: who has authority to revise the plan? What triggers escalation? Initiatives rarely proceed as designed. The question is not whether problems emerge but whether they are detected early enough to act.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> Deloitte's value realisation framework and McKinsey's transformation research both identify adaptive management — course-correction capacity — as a distinct predictor of realised versus planned value.</p>
+    </div>
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">9</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-people">People</span>
+          <div class="csf-title">Sustained stakeholder engagement</div>
+        </div>
+      </div>
+      <p class="csf-desc">In a nonprofit context, voluntary participation constitutes governance. Relational capital — built through genuine engagement with directors, members, and the executive — is what carries reform through periods of difficulty.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> Bridgespan's 2025 research on nonprofit board development confirms that relational capital becomes load-bearing during institutional change. It cannot be created on demand when needed.</p>
+    </div>
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">10</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-benefit">Benefit</span>
+          <div class="csf-title">Post-implementation benefit review</div>
+        </div>
+      </div>
+      <p class="csf-desc">Distinct from project closure. At 6 and 12 months post-completion: have the benefits materialised? Are the changes being sustained? This is the mechanism that separates genuine value creation from declared completion.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> McKinsey estimates 20% of potential value is lost post-implementation through dissolution of accountability structures. Ward &amp; Daniel recommend scheduled benefit reviews as the primary preventive measure.</p>
+    </div>
+
+  </div><!-- /individual-grid -->
+
+  <div class="section-divider"></div>
+
+  <!-- ── PORTFOLIO CSFs ── -->
+  <div class="section-label">Part Two — Portfolio Level &nbsp;·&nbsp; 5 Factors</div>
+
+  <div class="csf-grid portfolio-grid" id="portfolio-grid">
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">P1</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-portfolio">Portfolio</span>
+          <div class="csf-title">Explicit prioritisation framework</div>
+        </div>
+      </div>
+      <p class="csf-desc">Board-level decisions about sequence and pace — informed by strategic impact, implementation readiness, and realistic change capacity. The alternative is not everything proceeding; it is everything proceeding badly.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> PwC identifies portfolio prioritisation as a governance function, not a management function. It belongs with the Board. The decision to defer some initiatives is often what allows others to succeed.</p>
+    </div>
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">P2</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-portfolio">Portfolio</span>
+          <div class="csf-title">Active dependency management</div>
+        </div>
+      </div>
+      <p class="csf-desc">Trust repair precedes performance management. Board paper quality precedes productive strategic engagement. The critical path is logical, not arbitrary. Getting the sequence wrong is not inefficient — it undermines the conditions for success.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> The programme has a three-layer structure with genuine dependencies. The Foundation layer creates conditions the Development layer requires. Advancing Development without Foundation is a reliable way to produce activity without value.</p>
+    </div>
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">P3</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-portfolio">Portfolio</span>
+          <div class="csf-title">Change capacity management</div>
+        </div>
+      </div>
+      <p class="csf-desc">An honest, not aspirational, assessment of how much change the organisation can absorb simultaneously. Part-time directors have finite capacity. Misjudging pace does not just slow progress — it depletes the goodwill that reform depends on.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> Prosci's research identifies change saturation as a significant risk in multi-initiative programmes. Boards that sustain reform are those that generate early wins without exhausting the people who must drive the change.</p>
+    </div>
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">P4</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-governance">Governance</span>
+          <div class="csf-title">Strategic alignment review</div>
+        </div>
+      </div>
+      <p class="csf-desc">At six months: do the active initiatives remain justified by current conditions? The NDIS environment is not static. Initiatives designed in one context may need adjustment as that context shifts. This is not a sign of failure — it is adaptive governance.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> Deloitte's value realisation framework identifies periodic strategic alignment reviews as a distinct governance discipline — separating them from progress reporting, which only asks whether the plan is on track.</p>
+    </div>
+
+    <div class="csf-card" onclick="toggle(this)" role="checkbox" aria-checked="false" tabindex="0">
+      <div class="check-indicator"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="card-top">
+        <div class="csf-number">P5</div>
+        <div class="card-title-area">
+          <span class="csf-tag tag-benefit">Benefit</span>
+          <div class="csf-title">Cross-initiative learning</div>
+        </div>
+      </div>
+      <p class="csf-desc">Lessons from Foundation-layer work actively inform Development and Advancement design. What held? What was harder than expected? Which assumptions were wrong? An organisation that fails to learn from its own reform programme implements the later stages blind.</p>
+      <p class="csf-evidence"><strong>Why it matters:</strong> The most common pattern in phased reform programmes is consistent: Foundation and Development proceed without formal reflection, Advancement inherits the same design flaws. Explicit learning loops break the pattern.</p>
+    </div>
+
+  </div><!-- /portfolio-grid -->
+
+  <!-- ── RISK PANEL ── -->
+  <div class="risk-panel">
+    <h2>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Where this process is most at risk
+    </h2>
+    <div class="risk-list">
+      <div class="risk-item">
+        <div class="risk-dot"></div>
+        <p><strong>Early outputs mistaken for benefit realisation.</strong> Foundation-layer work produces visible deliverables quickly. That visibility is an asset for momentum. It becomes a liability if it substitutes for asking whether actual value has been produced.</p>
+      </div>
+      <div class="risk-item">
+        <div class="risk-dot"></div>
+        <p><strong>The Chair carrying the programme alone.</strong> If the CEO is not a genuine co-owner — actively engaged, not merely supportive — the programme will encounter the board–executive boundary as friction on almost every initiative. Cordial friction is still fatal.</p>
+      </div>
+      <div class="risk-item">
+        <div class="risk-dot"></div>
+        <p><strong>Timeline slippage treated as normal.</strong> A three-month slip in Foundation is not three months of delay. Development begins in a weaker environment than designed, and the effects compound. Slippage must be surfaced early, not absorbed quietly.</p>
+      </div>
+      <div class="risk-item">
+        <div class="risk-dot"></div>
+        <p><strong>Benefit measurement abandoned under pressure.</strong> This is unremarkable work with no deadline urgency and no natural champion. It is the first thing dropped when the organisation is under pressure — and its absence is how a failed programme gets declared successful.</p>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<footer class="site-footer">
+  Black House &nbsp;·&nbsp; Confidential &nbsp;·&nbsp; April 2026
+</footer>
+
+<script>
+// Theme toggle
+(function(){
+  var t = document.querySelector('[data-theme-toggle]');
+  var r = document.documentElement;
+  var d = matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
+  r.setAttribute('data-theme', d);
+  updateBtn();
+  if(t) t.addEventListener('click', function(){
+    d = d === 'dark' ? 'light' : 'dark';
+    r.setAttribute('data-theme', d);
+    updateBtn();
+  });
+  function updateBtn(){
+    if(!t) return;
+    if(d === 'dark'){
+      t.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg> Light';
+    } else {
+      t.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg> Dark';
+    }
+  }
+})();
+
+// Card toggle + progress
+var total = 15;
+function toggle(card){
+  var isChecked = card.classList.toggle('checked');
+  card.setAttribute('aria-checked', isChecked ? 'true' : 'false');
+  updateProgress();
+}
+
+// Keyboard support
+document.querySelectorAll('.csf-card').forEach(function(card){
+  card.addEventListener('keydown', function(e){
+    if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); toggle(card); }
+  });
+});
+
+function updateProgress(){
+  var checked = document.querySelectorAll('.csf-card.checked').length;
+  var pct = Math.round((checked / total) * 100);
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-count').textContent = checked + ' / ' + total;
+}
+
+updateProgress();
+</script>
+</body>
+</html>
